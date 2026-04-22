@@ -1,0 +1,82 @@
+{
+  "name": "orcascribe",
+  "version": "0.0.3",
+  "description": "Drag-and-drop local audio/video transcription and text-to-speech. Whisper offline + Edge TTS.",
+  "main": "main.js",
+  "author": "SquareCircle Labs",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.1.0",
+    "ffmpeg-static": "^5.2.0",
+    "msedge-tts": "^2.0.5"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^26.8.1"
+  },
+  "build": {
+    "appId": "com.squarecirclelabs.orcascribe",
+    "productName": "OrcaScribe",
+    "copyright": "Copyright © 2026 SquareCircle Labs",
+    "directories": {
+      "output": "dist-installer",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer.js",
+      "theme.js",
+      "transcribe.js",
+      "speak.js",
+      "index.html",
+      "styles.css",
+      "package.json",
+      "icon.ico",
+      "!test*.js",
+      "!electronplan.md",
+      "!test-fixtures/**",
+      "!dist-installer/**"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**",
+      "node_modules/@huggingface/transformers/**",
+      "node_modules/onnxruntime-node/**",
+      "node_modules/onnxruntime-web/**",
+      "node_modules/sharp/**"
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "OrcaScribe",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico"
+    },
+    "mac": {
+      "target": [
+        { "target": "dmg", "arch": ["x64", "arm64"] }
+      ],
+      "category": "public.app-category.productivity",
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
+    }
+  }
+}

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:;" />
+  <title>OrcaScribe</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>OrcaScribe <span class="version">v0.0.2</span></h1>
+        <p class="tagline">Transcribe speech. Synthesize text. Local-first.</p>
+      </div>
+
+      <div class="ds-appearance-group">
+        <button class="ds-appearance-toggle" id="appearanceBtn" type="button" title="Appearance" aria-label="Appearance">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+        <div class="ds-appearance-dropdown" id="appearanceDropdown">
+          <div class="ds-appearance-dropdown-title">Theme</div>
+          <div class="ds-theme-dots" id="ds-theme-dots"></div>
+
+          <div class="ds-appearance-dropdown-title">Display</div>
+          <div class="ds-appearance-slider-group">
+            <div class="ds-appearance-slider-label">
+              Brightness <span class="ds-appearance-slider-value" id="ds-val-brightness">60</span>
+            </div>
+            <input type="range" min="30" max="100" value="60" id="ds-slider-brightness" />
+          </div>
+          <div class="ds-appearance-slider-group">
+            <div class="ds-appearance-slider-label">
+              Saturation <span class="ds-appearance-slider-value" id="ds-val-saturation">115</span>
+            </div>
+            <input type="range" min="0" max="200" value="115" id="ds-slider-saturation" />
+          </div>
+          <div class="ds-appearance-slider-group">
+            <div class="ds-appearance-slider-label">
+              Glass <span class="ds-appearance-slider-value" id="ds-val-glass">42</span>
+            </div>
+            <input type="range" min="15" max="80" value="42" id="ds-slider-glass" />
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ── Tabs ──────────────────────────────────────────── -->
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="tts" role="tab" aria-selected="true">
+        Text → Speech
+      </button>
+      <button class="tab" data-tab="stt" role="tab" aria-selected="false">
+        Speech → Text
+      </button>
+    </nav>
+
+    <!-- ── STT PANEL ────────────────────────────────────── -->
+    <section id="panel-stt" class="panel">
+      <section id="dropzone" class="dropzone">
+        <div class="dz-inner">
+          <div class="dz-icon">⬇</div>
+          <div class="dz-title">Drop files or a folder here</div>
+          <div class="dz-sub">or <button id="browseBtn" type="button">browse</button></div>
+          <div class="dz-hint">Whisper small.en · English · runs locally</div>
+        </div>
+      </section>
+
+      <section id="status" class="status hidden">
+        <div class="status-head">
+          <span id="statusLabel">Preparing…</span>
+          <span id="statusCount"></span>
+        </div>
+        <div class="bar"><div id="barFill" class="bar-fill"></div></div>
+      </section>
+
+      <section id="results" class="results"></section>
+    </section>
+
+    <!-- ── TTS PANEL ────────────────────────────────────── -->
+    <section id="panel-tts" class="panel active">
+      <section id="ttsDrop" class="tts-drop">
+        <textarea
+          id="ttsText"
+          placeholder="Paste or type text here… or drop a .txt / .md file onto this area."
+          spellcheck="false"
+        ></textarea>
+        <div class="tts-dropHint">Drop a .txt or .md file to load it.</div>
+      </section>
+
+      <div class="tts-controls">
+        <label class="tts-field">
+          <span>Voice</span>
+          <select id="ttsVoice"></select>
+        </label>
+
+        <label class="tts-field tts-rate">
+          <span>Speed <em id="ttsRateLabel">1.0×</em></span>
+          <input
+            id="ttsRate"
+            type="range"
+            min="0.5"
+            max="2"
+            step="0.05"
+            value="1"
+          />
+        </label>
+      </div>
+
+      <div class="tts-actions">
+        <button id="ttsSpeak" class="btn primary" type="button">▶ Speak</button>
+        <button id="ttsStop"  class="btn"         type="button" disabled>■ Stop</button>
+        <button id="ttsSave"  class="btn"         type="button" disabled>⬇ Save MP3</button>
+        <span id="ttsStatus" class="tts-status"></span>
+      </div>
+
+      <audio id="ttsPlayer" hidden></audio>
+
+      <div id="ttsCustomPlayer" class="ds-player" hidden>
+        <button id="dsPlayerToggle" type="button" class="ds-player-play" aria-label="Play">
+          <svg class="ds-icon-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          <svg class="ds-icon-pause" viewBox="0 0 24 24" fill="currentColor" hidden><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+        </button>
+        <span id="dsPlayerTime" class="ds-player-time">0:00</span>
+        <input id="dsPlayerSeek" class="ds-player-seek" type="range" min="0" max="1000" value="0" step="1" />
+        <span id="dsPlayerDur" class="ds-player-time ds-player-dur">0:00</span>
+        <button id="dsPlayerMute" type="button" class="ds-player-mute" aria-label="Mute">
+          <svg class="ds-icon-vol" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05a4.5 4.5 0 0 0 2.5-4.02zM14 3.23v2.06A7 7 0 0 1 19 12a7 7 0 0 1-5 6.71v2.06c4-.91 7-4.49 7-8.77 0-4.28-3-7.86-7-8.77z"/></svg>
+          <svg class="ds-icon-mute" viewBox="0 0 24 24" fill="currentColor" hidden><path d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.96 8.96 0 0 0 21 12c0-4.28-3-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- Debug log (shared across tabs) -->
+    <footer class="ds-footer">
+      Made with <span class="ds-heart" aria-label="love">♥</span> by
+      <a href="https://squarecirclelabs.com" target="_blank" rel="noopener noreferrer">SquareCircleLabs.com</a>
+    </footer>
+
+    <section id="debug" class="debug">
+      <div class="debug-head">
+        <span>Debug log</span>
+        <button id="clearDebug" type="button">clear</button>
+      </div>
+      <pre id="debugOut"></pre>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var out = null;
+      function log(msg) {
+        if (!out) out = document.getElementById('debugOut');
+        if (out) out.textContent += msg + '\n';
+        try { console.log(msg); } catch (e) {}
+      }
+      window.__dsLog = log;
+      log('[boot] HTML loaded at ' + new Date().toISOString());
+      log('[boot] window.dropscribe present? ' + (typeof window.dropscribe === 'object'));
+
+      window.addEventListener('error', function (e) {
+        log('[window.onerror] ' + e.message + ' @ ' + e.filename + ':' + e.lineno);
+      });
+      window.addEventListener('unhandledrejection', function (e) {
+        log('[unhandledrejection] ' + (e.reason && e.reason.message ? e.reason.message : e.reason));
+      });
+
+      document.addEventListener('DOMContentLoaded', function () {
+        log('[boot] DOMContentLoaded fired');
+        var clearBtn = document.getElementById('clearDebug');
+        if (clearBtn) clearBtn.addEventListener('click', function () {
+          document.getElementById('debugOut').textContent = '';
+        });
+      });
+    })();
+  </script>
+  <script src="renderer.js"></script>
+  <script src="theme.js"></script>
+</body>
+</html>
