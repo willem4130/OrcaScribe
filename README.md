@@ -1,6 +1,6 @@
 # OrcaScribe
 
-![OrcaScribe](./OrcaScribe.jpg)
+![OrcaScribe](./OrcaScribe.JPG)
 
 Local-first audio transcription and text-to-speech — in one Electron app.
 
