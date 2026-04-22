@@ -1,6 +1,6 @@
 {
   "name": "orcascribe",
-  "version": "0.0.3",
+  "version": "0.0.9",
   "description": "Drag-and-drop local audio/video transcription and text-to-speech. Whisper offline + Edge TTS.",
   "main": "main.js",
   "author": "SquareCircle Labs",

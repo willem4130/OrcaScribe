@@ -7,12 +7,37 @@
 const path = require('node:path');
 const fsp = require('node:fs/promises');
 const { spawn } = require('node:child_process');
-const ffmpegPath = require('ffmpeg-static');
+// ffmpeg-static returns a path inside app.asar when packaged, but binaries
+// can't execute from inside asar — redirect to the unpacked sibling folder.
+// We match on the path SEGMENT so .asar.unpacked itself isn't mangled,
+// and handle both forward- and back-slash variants.
+function resolveFfmpegPath(rawPath) {
+  if (!rawPath) return rawPath;
+  // Already pointing at unpacked? leave alone.
+  if (rawPath.includes('app.asar.unpacked')) return rawPath;
+  // Replace the asar segment with the unpacked sibling (Windows + POSIX).
+  return rawPath
+    .replace(/([\\/])app\.asar([\\/])/, '$1app.asar.unpacked$2');
+}
+const ffmpegPathRaw = require('ffmpeg-static');
+const ffmpegPath = resolveFfmpegPath(ffmpegPathRaw);
+console.log('[transcribe] ffmpeg raw :', ffmpegPathRaw);
+console.log('[transcribe] ffmpeg used:', ffmpegPath);
+try {
+  require('node:fs').accessSync(ffmpegPath);
+  console.log('[transcribe] ffmpeg exists: YES');
+} catch (e) {
+  console.log('[transcribe] ffmpeg exists: NO —', e.code || e.message);
+}
 
 // ── Config ───────────────────────────────────────────────
-const MODEL_ID = 'Xenova/whisper-small.en';
+// whisper-medium.en: materially better accuracy than small.en for natural
+// speech, dictation, and anything with background noise. ~380 MB q8 download,
+// CPU inference ~1-2x realtime on modern laptops.
+const MODEL_ID = 'Xenova/whisper-medium.en';
 const SAMPLE_RATE = 16000;
 const CHUNK_LENGTH_S = 30; // Whisper's native window
+const STRIDE_LENGTH_S = 5; // overlap between chunks — keeps words near boundaries
 
 // ── Cached pipeline (expensive to init) ──────────────────
 let _pipelinePromise = null;
@@ -20,6 +45,21 @@ async function getPipeline(onProgress) {
   if (_pipelinePromise) return _pipelinePromise;
   _pipelinePromise = (async () => {
     const tf = await import('@huggingface/transformers');
+    // Transformers.js defaults its cache to node_modules/@huggingface/transformers/.cache/
+    // which inside a packaged Electron asar is NOT writable (asar is a single file,
+    // mkdir fails with ENOTDIR). Redirect the cache to Electron's per-user data dir.
+    try {
+      const { app } = require('electron');
+      const cacheDir = path.join(app.getPath('userData'), 'models');
+      await fsp.mkdir(cacheDir, { recursive: true });
+      tf.env.cacheDir = cacheDir;
+      // Defense-in-depth: also disable any accidental attempt to write under the
+      // module's own folder by forcing remote-only + allow-local-models false off.
+      tf.env.allowLocalModels = false;
+      console.log('[transcribe] transformers cacheDir =', cacheDir);
+    } catch (e) {
+      console.warn('[transcribe] failed to set cacheDir:', e);
+    }
     return tf.pipeline('automatic-speech-recognition', MODEL_ID, {
       progress_callback: onProgress,
       // CPU by default; keep it portable.
@@ -41,7 +81,7 @@ function decodeToPcm(inputPath) {
       '-ar', String(SAMPLE_RATE),
       'pipe:1',
     ];
-    const proc = spawn(ffmpegPath, args, { windowsHide: true });
+    const proc = spawn(ffmpegPath, args, { windowsHide: true, cwd: require('node:os').tmpdir() });
     const chunks = [];
     let stderr = '';
     proc.stdout.on('data', (c) => chunks.push(c));
@@ -66,7 +106,7 @@ function decodeToPcm(inputPath) {
 /** Get media duration (seconds) via ffmpeg stderr parse. Null if unknown. */
 function getDurationSeconds(inputPath) {
   return new Promise((resolve) => {
-    const proc = spawn(ffmpegPath, ['-i', inputPath], { windowsHide: true });
+    const proc = spawn(ffmpegPath, ['-i', inputPath], { windowsHide: true, cwd: require('node:os').tmpdir() });
     let stderr = '';
     proc.stderr.on('data', (d) => { stderr += d.toString(); });
     proc.on('close', () => {
@@ -97,29 +137,36 @@ async function transcribeFile(inputPath, { onModelProgress } = {}) {
   const transcriber = await getPipeline(onModelProgress);
   // English-only Whisper models (the `.en` variants) reject language/task params —
   // they're implicit. Multilingual variants would need language:'english',task:'transcribe'.
+  // Decoding params tuned for dictation/meeting quality WITHOUT beam search:
+  // beam search on CPU with the medium model can stall for minutes per chunk.
+  //  - no_repeat_ngram_size prevents Whisper's known stuck-loop hallucinations
+  //  - condition_on_previous_text=false stops error cascades across chunks
   const result = await transcriber(pcm, {
     chunk_length_s: CHUNK_LENGTH_S,
-    stride_length_s: 5,
+    stride_length_s: STRIDE_LENGTH_S,
     return_timestamps: false,
+    no_repeat_ngram_size: 3,
+    condition_on_previous_text: false,
   });
   const text = (result && result.text ? result.text : '').trim();
   return { text, durationSecs };
 }
 
 function buildMarkdown({ originalName, durationSecs, transcript }) {
-  const today = new Date().toISOString().slice(0, 10);
   return [
     `# ${originalName}`,
-    '',
-    `- **Duration:** ${formatDuration(durationSecs)}`,
-    `- **Transcribed:** ${today}`,
-    `- **Model:** ${MODEL_ID}`,
-    '',
-    '---',
     '',
     transcript,
     '',
   ].join('\n');
+}
+
+function getFfmpegDiagnostics() {
+  let exists = false;
+  let accessErr = null;
+  try { require('node:fs').accessSync(ffmpegPath); exists = true; }
+  catch (e) { accessErr = e.code || e.message; }
+  return { raw: ffmpegPathRaw, used: ffmpegPath, exists, accessErr };
 }
 
 module.exports = {
@@ -128,4 +175,5 @@ module.exports = {
   buildMarkdown,
   formatDuration,
   getDurationSeconds,
+  getFfmpegDiagnostics,
 };

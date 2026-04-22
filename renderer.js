@@ -13,6 +13,16 @@ try {
   }
   log('[renderer] preload API keys: ' + Object.keys(api).join(', '));
 
+  // Display real app version (from package.json via main) so we always know
+  // which build is actually running.
+  if (api.getVersion) {
+    api.getVersion().then((v) => {
+      const el = document.getElementById('appVersion');
+      if (el) el.textContent = 'v' + v;
+      log('[renderer] app version: ' + v);
+    }).catch((e) => log('[renderer] getVersion failed: ' + e));
+  }
+
   // ── Active tab ───────────────────────────────────────────
   let activeTab = 'tts';
   const TEXT_EXTS = ['.txt', '.md', '.markdown', '.text'];
@@ -121,15 +131,22 @@ try {
 
   // ── STT progress ─────────────────────────────────────────
   api.onProgress((ev) => {
+    try { log('[progress] ' + JSON.stringify(ev)); } catch {}
     switch (ev.type) {
-      case 'batch-start':
+      case 'batch-start': {
         resultsEl.innerHTML = '';
         rowsByIndex = new Map();
         statusEl.classList.remove('hidden');
         statusLabel.textContent = 'Transcribing…';
         statusCount.textContent = `0 / ${ev.total}`;
         barFill.style.width = '0%';
+        const hint = document.getElementById('modelHint');
+        if (hint && ev.model) {
+          const shortName = ev.model.split('/').pop();
+          hint.textContent = shortName + ' · runs locally';
+        }
         break;
+      }
       case 'file-start': {
         const row = makeRow(ev.file, 'running');
         rowsByIndex.set(ev.index, row);

@@ -5,6 +5,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('dropscribe', {
   // ── Shared ─────────────────────────────────────────────
+  getVersion: () => ipcRenderer.invoke('get-version'),
   getPathForFile: (file) => webUtils.getPathForFile(file),
   reveal: (targetPath) => ipcRenderer.invoke('reveal', targetPath),
 

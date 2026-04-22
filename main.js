@@ -6,7 +6,7 @@
 const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const path = require('node:path');
 const fsp = require('node:fs/promises');
-const { transcribeFile, buildMarkdown, MODEL_ID } = require('./transcribe');
+const { transcribeFile, buildMarkdown, MODEL_ID, getFfmpegDiagnostics } = require('./transcribe');
 const { synthesize: ttsSynth, VOICES: TTS_VOICES, stripMarkdown } = require('./speak');
 
 // ── Config ──────────────────────────────────────────────────
@@ -142,6 +142,7 @@ ipcMain.handle('transcribe', async (_evt, droppedPaths) => {
   }
 
   sendProgress({ type: 'batch-start', total: allFiles.length, model: MODEL_ID });
+  sendProgress({ type: 'diagnostic', ...getFfmpegDiagnostics() });
 
   let succeeded = 0;
   let failed = 0;
@@ -193,6 +194,10 @@ ipcMain.handle('transcribe', async (_evt, droppedPaths) => {
         total: allFiles.length,
         file: name,
         message: String(err.message || err),
+        code: err && err.code,
+        syscall: err && err.syscall,
+        errPath: err && err.path,
+        stack: err && err.stack ? String(err.stack).split('\n').slice(0, 8).join(' | ') : null,
       });
     }
   }
@@ -236,6 +241,7 @@ ipcMain.handle('tts-save', async (_evt, { bytes, defaultName }) => {
   return res.filePath;
 });
 
+ipcMain.handle('get-version', async () => app.getVersion());
 ipcMain.handle('settings-get', async () => loadSettings());
 ipcMain.handle('settings-set', async (_evt, patch) => saveSettings(patch || {}));
 
