@@ -1,6 +1,8 @@
 node_modules/
 dist-installer/
-build/
+build/*
+!build/icon.icns
+!build/icon.ico
 *.log
 .DS_Store
 settings.json

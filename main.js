@@ -16,7 +16,8 @@ const MEDIA_EXTS = new Set([
 ]);
 
 // ── Settings persistence ────────────────────────────────────
-// Stored in Electron's userData dir (roaming AppData on Windows).
+// Stored in Electron's userData dir — roaming AppData on Windows,
+// ~/Library/Application Support/OrcaScribe on macOS.
 // Survives uninstall/reinstall of the app code since it's outside the repo.
 function getSettingsPath() {
   return path.join(app.getPath('userData'), 'settings.json');

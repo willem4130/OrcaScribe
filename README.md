@@ -10,15 +10,23 @@ Local-first audio transcription and text-to-speech — in one Electron app.
 
 ## Features
 
-- **Whisper medium.en** by default — strong accuracy on natural speech, dictation, and meetings. First run downloads the model (~380 MB) to `%APPDATA%\OrcaScribe\models` and caches it forever.
+- **Whisper medium.en** by default — strong accuracy on natural speech, dictation, and meetings. First run downloads the model (~380 MB) into OrcaScribe's user-data dir (`%APPDATA%\OrcaScribe\models` on Windows, `~/Library/Application Support/OrcaScribe/models` on macOS) and caches it forever.
 - **Batch drop** — drop a folder, every audio/video file inside gets transcribed.
 - **Clean output** — each transcript is written as `<filename>.md` into a `transcripts/` folder next to the source.
 - **Offline after first run** — no cloud, no API keys.
 - **Supported inputs:** mp3, wav, m4a, flac, ogg, opus, aac, wma, mp4, mov, mkv, webm, avi, mpeg, mpg, 3gp.
 
-## Install (Windows)
+## Install
+
+### Windows
 
 Download the latest `OrcaScribe-Setup-X.Y.Z.exe` from [Releases](https://github.com/24pfilms/OrcaScribe/releases) and run it. Per-user install, no admin required.
+
+### macOS
+
+Download the `.dmg` for your chip (`arm64` for Apple Silicon, `x64` for Intel) from Releases. Open the DMG and drag **OrcaScribe** to `Applications`.
+
+On first launch, right-click the app and choose **Open** to bypass Gatekeeper (the build isn't notarised yet). After that, launches normally. Model cache and settings live in `~/Library/Application Support/OrcaScribe/`.
 
 ## Run from source
 
@@ -29,13 +37,14 @@ npm start
 
 Requires Node 18+.
 
-Build a Windows installer:
+Build an installer:
 
 ```bash
-npm run dist:win
+npm run dist:win    # Windows NSIS installer
+npm run dist:mac    # macOS DMG (arm64 + x64)
 ```
 
-The installer lands in `dist-installer/`.
+Output lands in `dist-installer/`.
 
 ## Under the hood
 
